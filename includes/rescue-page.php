@@ -16,7 +16,12 @@
 
 // phpcs:disable WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors, WordPress.PHP.IniSet, WordPress.PHP.DevelopmentFunctions, WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput, WordPress.Security.EscapeOutput -- WordPress may not be there. Every text is escaped with openplug_rescue_text(), every action needs a key.
 
-if ( defined( 'ABSPATH' ) || ! is_file( __DIR__ . '/wp-load.php' ) ) {
+// It runs only by itself and beside wp-load.php: opened in the folder of the plugin, or from inside WordPress, it stops.
+if ( ! defined( 'ABSPATH' ) ) {
+	if ( ! is_file( __DIR__ . '/wp-load.php' ) ) {
+		exit;
+	}
+} else {
 	exit;
 }
 

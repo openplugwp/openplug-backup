@@ -6,7 +6,8 @@ import { gunzipSync } from 'node:zlib';
 import { Browser, check, path, php as run_php } from './lib.mjs';
 const content = `${path}/wp-content`;
 const php = (code) => run_php(`$b='\\OpenPlug\\Backup'.chr(92);global $wpdb;${code}`);
-const loop = `for($i=0;$i<90&&call_user_func($b.'job');$i++)$last=call_user_func($b.'step');`;
+// The work in the background may be at it: then we wait for it, or the test would go on with a backup still being made.
+const loop = `$last=null;$turns=0;$began=time();while(call_user_func($b.'job')&&(empty($last['busy'])||!empty($last['stuck'])?$turns++<90:time()-$began<180)){$last=call_user_func($b.'step');if(!empty($last['busy'])&&empty($last['stuck']))sleep(1);}`;
 const mine = ['plugins/opb-one', 'plugins/opb-new', 'plugins/opb-link', 'uploads/opb', 'opb-only', 'opb-outside', 'cache/opb'];
 const clear = () => mine.forEach((n) => rmSync(`${content}/${n}`, { recursive: true, force: true }));
 const write = (name, text) => {

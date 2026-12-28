@@ -10,7 +10,8 @@ export const dashboard = async (page = '/wp-admin/index.php') => {
 };
 export const content = `${path}/wp-content`;
 export const php = (code) => run_php(`$b='\\OpenPlug\\Backup'.chr(92);global $wpdb;$p=$wpdb->prefix;${code}`);
-export const loop = `$last=null;for($i=0;$i<90&&call_user_func($b.'job');$i++)$last=call_user_func($b.'step');`;
+// The work in the background may be at it: then we wait for it, or the test would go on with a backup still being made.
+export const loop = `$last=null;$turns=0;$began=time();while(call_user_func($b.'job')&&(empty($last['busy'])||!empty($last['stuck'])?$turns++<90:time()-$began<180)){$last=call_user_func($b.'step');if(!empty($last['busy'])&&empty($last['stuck']))sleep(1);}`;
 export const write = (name, text) => {
   mkdirSync(`${content}/${name}`.replace(/\/[^/]*$/, ''), { recursive: true });
   writeFileSync(`${content}/${name}`, text);

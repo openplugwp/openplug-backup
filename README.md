@@ -6,7 +6,7 @@ A copy of your site, made in small steps so that it also works on shared hosting
 
 Requires WordPress 6.4 and PHP 7.4, or newer. Tested up to WordPress 7.2. Part of OpenPlugWP: open source WordPress plugins, written from scratch.
 
-![The Backups page: the site is backed up, with the date of the last and of the next backup, and the list below](.github/screenshot.png)
+![The Backups page: how the last backup went, what is still missing to be safe, and the list below](.github/screenshot.png)
 
 ## What it does
 

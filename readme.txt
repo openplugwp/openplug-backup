@@ -4,7 +4,7 @@ Tags: backup, restore, migration, s3, webdav
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,7 +109,18 @@ If you chose a folder of your own, both use it, and both lists show all the back
 
 They start with the first visit after the time you choose, as every scheduled task in WordPress.
 
+== External services ==
+
+None, until you choose them. The plugin sends nothing to us.
+
+* Your storage, S3 or WebDAV, at the address you write in the settings. It receives the copies of the backups, closed with a password if you chose one, and the keys you gave to enter. Its terms and privacy policy are those of the company you chose, or your own if the storage is yours.
+* Another site of yours, when you paste the code that brings a backup from there.
+
 == Changelog ==
+
+= 1.0.2 =
+* Ready for the WordPress.org directory: the file for emergencies says at its start where it may run.
+* Its description lists the other services it can contact, what they receive and when.
 
 = 1.0.1 =
 * A second independent review of the restore, with its faults corrected. Update before you restore a shop.
