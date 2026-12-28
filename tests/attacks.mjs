@@ -293,8 +293,9 @@ namespace { WP_CLI::add_wp_hook('pre_http_request',function($r,$a){$GLOBALS['lat
     const token = php(`${restore(one[1], "'database','plugins'")}return call_user_func($b.'job')['token'];`);
     let answer = {};
     for (let i = 0; i < 40 && !answer.done; i++) {
-      answer = JSON.parse((await new Browser().post('/wp-admin/admin-ajax.php', { action: 'openplug_backup_step', _ajax_nonce: token })).text).data;
-      await wait(200);
+      const got = await new Browser().post('/wp-admin/admin-ajax.php', { action: 'openplug_backup_step', _ajax_nonce: token });
+      if (got.status !== 503) answer = JSON.parse(got.text).data; // On a slow computer the site may ask to wait: progress.js tries again too.
+      await wait(got.status === 503 ? 1000 : 200);
     }
     check('plugins of before write nothing in the restored database', answer.done && !answer.error && php(`return get_option('opb_state');`) === 'that day', JSON.stringify([answer, php(`return get_option('opb_state');`)]));
     php(`delete_option('opb_state');return 1;`);
