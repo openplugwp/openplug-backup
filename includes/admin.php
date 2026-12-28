@@ -368,7 +368,7 @@ function render_updates() {
 	echo '<ul class="openplug-todo">';
 	foreach ( $list as $id => $entry ) {
 		/* translators: 1: name of a plugin or theme, 2: version of now, 3: version of before. */
-		$ask = sprintf( __( 'Take %1$s from version %2$s back to %3$s? If the new version changed its data, the old one may not understand them: in that case restore the database too, from a backup made before the update.', 'openplug-backup' ), $entry['name'], $entry['to'], $entry['from'] );
+		$ask = sprintf( __( 'Take %1$s from version %2$s back to %3$s? Files added to its folder by hand may go away with version %2$s, which is kept for 30 days or until the next update: you can go back to it. If the new version changed its data, the old one may not understand them: in that case restore the database too, from a backup made before the update.', 'openplug-backup' ), $entry['name'], $entry['to'], $entry['from'] );
 		/* translators: %s: version. */
 		$button = sprintf( __( 'Go back to %s', 'openplug-backup' ), $entry['from'] );
 		/* translators: 1: version of before, 2: version of now, 3: time, such as "2 hours". */

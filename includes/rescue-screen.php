@@ -166,10 +166,10 @@ function rescue_choices( $token, $note, $ended ) {
 	}
 	$updates = recent_updates();
 	if ( $updates ) {
-		$html .= '<section><h2>' . esc_html__( 'Did it start after an update?', 'openplug-backup' ) . '</h2><p>' . esc_html__( 'Go back from the last one, then see whether the site opens. You lose nothing.', 'openplug-backup' ) . '</p>';
+		$html .= '<section><h2>' . esc_html__( 'Did it start after an update?', 'openplug-backup' ) . '</h2><p>' . esc_html__( 'Go back from the last one, then see whether the site opens. Pages, orders and images stay as they are, and the version of now is kept too, if there is room for it.', 'openplug-backup' ) . '</p>';
 		foreach ( $updates as $id => $entry ) {
 			/* translators: 1: name of a plugin or theme, 2: version of now, 3: time, such as "2 hours". */
-			$text  = sprintf( __( '%1$s, updated to %2$s %3$s ago', 'openplug-backup' ), $entry['name'], $entry['to'], human_time_diff( $entry['time'] ) );
+			$text  = sprintf( __( '%1$s, changed to %2$s %3$s ago', 'openplug-backup' ), $entry['name'], $entry['to'], human_time_diff( $entry['time'] ) );
 			$html .= rescue_form( $token, 'undo', $id, '<p>' . esc_html( $text ) . '<br><button type="submit" class="quiet">' . esc_html( sprintf( /* translators: %s: version. */ __( 'Go back to %s', 'openplug-backup' ), $entry['from'] ) ) . '</button></p>' );
 		}
 		$html .= '</section>';

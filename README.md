@@ -69,7 +69,7 @@ To go back, press **Restore** under a backup: it says what you would lose. If on
 - The version of before of plugins made of one file alone.
 - Links to files in other places (symbolic links). The backup says which it met.
 - Log files (`*.log`) and `.git` folders. This is in the settings, and you can change it.
-- Database views, triggers and sequences, which WordPress does not use. Restoring the database removes the triggers of its tables. Tables of another WordPress in the same database are not copied either: the backup lists them.
+- Database views, triggers and sequences, which WordPress does not use. Restoring the database removes the triggers of its tables. Tables of another WordPress in the same database are not copied either: the backup lists them. One case it can't tell from a network of yours: a WordPress that shares the users of this one and whose prefix ends with a number, as `wp_2_`.
 - The folders `cache` and `upgrade` in wp-content. After a restore, ready-made pages in `cache` are deleted, or visitors would go on seeing those of before.
 - Single sites of a network. A network is copied and restored whole, from its main site.
 
@@ -88,7 +88,7 @@ They need Node 22, WP-CLI and a throwaway WordPress with only this plugin active
 SITE_URL=http://localhost:8080 SITE_PATH=/path/to/wordpress WP=wp node tests/test.mjs
 ```
 
-`tests/accidents.mjs`, called by the first, stops restores in the worst moments, loses the connection, breaks the site and looks at what is left. `tests/attacks.mjs`, called by that one, does the same with what loads before the plugins, with closed folders, and with sites in use while they are copied. `ONLY=B07 …` runs the attacks whose name starts so.
+`tests/accidents.mjs`, called by the first, stops restores in the worst moments, loses the connection, breaks the site and looks at what is left. `tests/again.mjs` tries what an independent review found in 1.0.0. `tests/attacks.mjs`, called by that one, does the same with what loads before the plugins, with closed folders, and with sites in use while they are copied. `ONLY=B07 …` runs the attacks whose name starts so.
 
 Two more need no WordPress. `tests/moves.php` stops a restore at every operation on files, and checks that the site can always go on or go back. `tests/disks.php` does it on disks that are different or full: its first lines say how to run it.
 

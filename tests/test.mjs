@@ -48,11 +48,17 @@ const work = async (html) => {
   const box = html.match(/data-openplug-job=("[^"]*"|'[^']*')/)?.[1];
   if (!box) return { message: 'no job on the page' };
   const data = JSON.parse(box.slice(1, -1).replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'));
-  for (let i = 0; i < 60; i++) {
-    const answer = JSON.parse((await admin.post(data.url, { action: data.action, _ajax_nonce: data.nonce })).text);
+  const from = Date.now();
+  let answer;
+  for (let i = 0; i < 60 && Date.now() - from < 180000; i++) {
+    const reply = await admin.post(data.url, { action: data.action, _ajax_nonce: data.nonce });
+    if (reply.status === 503) { await new Promise((done) => setTimeout(done, 500)); continue; } // This request went on with the work itself, as the page expects.
+    answer = JSON.parse(reply.text);
     if (!answer.success || answer.data.done) return { ...answer.data, back: data.back };
+    if (answer.data.waits) break;
+    if (answer.data.busy) { i--; await new Promise((done) => setTimeout(done, 500)); } // A visit or WP-Cron is on it.
   }
-  return { message: 'never ends' };
+  return { message: `never ends: ${JSON.stringify(answer?.data)} ${JSON.stringify(php(`$j=\\OpenPlug\\Backup\\job();return $j?array_intersect_key($j,array_flip(array('phase','around','note','asked','seen','tries'))):null;`))}` };
 };
 const start = async (html, find, extra = []) => admin.follow(await admin.post('/wp-admin/admin-post.php', [...form(html, find), ...extra]));
 
@@ -117,7 +123,7 @@ for (let i = 0; i < 60; i++) {
   if (!phase) break;
   let status = (await new Browser().open('/')).status;
   // The step ran on the command line: the web server may need two seconds to notice the new files.
-  for (let j = 0; j < 6 && status !== 200 && ['swap', 'check', 'last', 'clean'].includes(phase); j++) {
+  for (let j = 0; j < 6 && status !== 200 && ['swap', 'check', 'last', 'around', 'clean'].includes(phase); j++) {
     await new Promise((done) => setTimeout(done, 500));
     status = (await new Browser().open('/')).status;
   }

@@ -1107,6 +1107,10 @@ function ask( array $job, $what ) {
 	$status = (int) wp_remote_retrieve_response_code( $reply );
 	$text   = wp_remote_retrieve_body( $reply );
 	$whole  = 'word' === $what ? false !== strpos( $text, answer( $job ) ) : false !== stripos( $text, '</html' ); // An error can cut it.
+	if ( 'dashboard' === $what ) {
+		// There WordPress puts its page of the error after the half that was already sent, and closes it well.
+		$whole = $whole && false !== strpos( $text, 'id="wpfooter"' ) && false === strpos( $text, 'class="wp-die-message"' );
+	}
 	return 200 === $status && ! $whole ? 1 : $status;
 }
 
@@ -1286,6 +1290,7 @@ function last_step( $job ) {
 		// Where pages are kept in the memory of another program, only who loads its drop-in can empty it.
 		$job['pause'] = ! empty( $job['last'] ) && 'cli' !== PHP_SAPI && ! wp_using_ext_object_cache() && is_file( WP_CONTENT_DIR . '/object-cache.php' );
 	} else {
+		tie_stay( $job );
 		$job['phase']  = 'wait';
 		$job['opened'] = time();
 		$job['note']   = doubt( $job );

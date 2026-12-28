@@ -57,8 +57,10 @@ function is_ours( $name ) {
  * Tables that belong to another WordPress.
  *
  * It may share the database, with a longer prefix that starts like ours, as wp_ and wp_shop_. A
- * restore would bring that site back in time too. When its prefix does not end with an underscore, as
- * wp_w, only the tables that every WordPress has are surely of that site: wp_wc_orders is ours.
+ * restore would bring that site back in time too. It may have no users of its own, when it shares ours: then it is
+ * known by all the other tables of a WordPress. Not with a number, as wp_2_: that is a site of a network, ours.
+ * When its prefix does not end with an underscore, as wp_w, wp_wc_orders is ours: surely of that site are only the
+ * tables that every WordPress has, and those that we have too with our prefix.
  *
  * @param string[] $list Tables that start like ours.
  * @return string[]
@@ -69,8 +71,15 @@ function foreign( array $list ) {
 	$ours   = fold( $wpdb->base_prefix );
 	$others = array();
 	foreach ( array_keys( $names ) as $table ) {
-		$prefix = substr( $table, 0, -strlen( 'usermeta' ) );
-		if ( $prefix . 'usermeta' === $table && $prefix !== $ours && isset( $names[ $prefix . 'users' ], $names[ $prefix . 'options' ], $names[ $prefix . 'posts' ] ) ) {
+		$prefix = substr( $table, 0, -strlen( 'options' ) );
+		if ( $prefix . 'options' !== $table || $prefix === $ours || ! isset( $names[ $prefix . 'posts' ] ) ) {
+			continue;
+		}
+		$whole = ! preg_match( '/^\d+_$/D', (string) substr( $prefix, strlen( $ours ) ) );
+		foreach ( array( 'postmeta', 'comments', 'commentmeta', 'terms', 'term_taxonomy', 'term_relationships' ) as $one ) {
+			$whole = $whole && isset( $names[ $prefix . $one ] );
+		}
+		if ( $whole || isset( $names[ $prefix . 'users' ], $names[ $prefix . 'usermeta' ] ) ) {
 			$others[] = $prefix;
 		}
 	}
@@ -78,9 +87,10 @@ function foreign( array $list ) {
 	return array_values(
 		array_filter(
 			$list,
-			function ( $table ) use ( $others, $known ) {
+			function ( $table ) use ( $others, $known, $names, $ours ) {
 				foreach ( $others as $prefix ) {
-					if ( 0 === strpos( fold( $table ), $prefix ) && ( '_' === substr( $prefix, -1 ) || in_array( substr( fold( $table ), strlen( $prefix ) ), $known, true ) ) ) {
+					$rest = (string) substr( fold( $table ), strlen( $prefix ) );
+					if ( 0 === strpos( fold( $table ), $prefix ) && ( '_' === substr( $prefix, -1 ) || in_array( $rest, $known, true ) || isset( $names[ $ours . $rest ] ) ) ) {
 						return true;
 					}
 				}
@@ -1005,6 +1015,48 @@ function forget_exchange() {
 }
 
 /**
+ * Ties the tables that the backup does not know to those that have now the name they ask for. After an exchange the
+ * database still ties them to the tables that went away: while a restore waits for an answer the site is open, and
+ * would refuse the lines of a new order. It can be asked again, and does nothing where the tie is right.
+ *
+ * @param array $job Job.
+ * @return string[] Tables still tied to one that is about to go away, because the database refused.
+ */
+function tie_stay( array $job ) {
+	global $wpdb;
+	if ( empty( $job['new']['stay'] ) ) {
+		return array();
+	}
+	$look = function () use ( $wpdb ) {
+		$now = array();
+		foreach ( (array) $wpdb->get_results( 'SELECT TABLE_NAME, CONSTRAINT_NAME, REFERENCED_TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()', ARRAY_N ) as $link ) {
+			$now[ fold( $link[0] ) . ' ' . $link[1] ] = fold( $link[2] );
+		}
+		return $now;
+	};
+	$now  = $look();
+	mysqli_query( $wpdb->dbh, 'SET foreign_key_checks = 0, lock_wait_timeout = 5' );
+	foreach ( $job['new']['stay'] as $link ) {
+		$is = fold( $link[0] ) . ' ' . $link[2];
+		if ( preg_match( LINK, ',' . $link[1], $to ) && isset( $now[ $is ] ) && fold( $to[3] ) === $now[ $is ] ) {
+			continue;
+		}
+		isset( $now[ $is ] ) && mysqli_query( $wpdb->dbh, "ALTER TABLE `{$link[0]}` DROP FOREIGN KEY `{$link[2]}`" );
+		mysqli_query( $wpdb->dbh, "ALTER TABLE `{$link[0]}` ADD {$link[1]}" ); // If it is refused, finish_tables() tries again, and says so.
+	}
+	mysqli_query( $wpdb->dbh, 'SET foreign_key_checks = 1, lock_wait_timeout = DEFAULT' );
+	$now  = $look();
+	$left = array();
+	foreach ( $job['new']['stay'] as $link ) {
+		$is = fold( $link[0] ) . ' ' . $link[2];
+		if ( isset( $now[ $is ] ) && 0 === strpos( $now[ $is ], fold( temporary( 'new' ) ) ) ) {
+			$left[] = $link[0];
+		}
+	}
+	return $left;
+}
+
+/**
  * Deletes the tables of before, and ties the new ones to the others. Those of before go first: names
  * of links are unique in the database.
  *
@@ -1069,6 +1121,11 @@ function return_tables( array $job ) {
 		}
 		rename_tables( $renames );
 		$renames && wp_cache_flush();
+		$tied = tie_stay( $job );
+		if ( $tied ) {
+			/* translators: %s: names of tables. */
+			throw new \Exception( esc_html( sprintf( __( 'something else keeps these tables busy: %s', 'openplug-backup' ), implode( ', ', array_unique( $tied ) ) ) ) ); // It is tried again: the table they are tied to must not go before.
+		}
 	}
 	drop_tables( 'new' );
 	return $lost;

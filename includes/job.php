@@ -350,7 +350,7 @@ function restore_job( array $backup, array $then, $token = '' ) {
 function start_scheduled() {
 	plan(); // The next one first, so that no error here can stop the series.
 	$job = job();
-	if ( $job && 'wait' !== $job['phase'] && filemtime( state_file( 'job' ) ) < time() - DAY_IN_SECONDS ) {
+	if ( $job && ! in_array( $job['phase'], array( 'wait', 'keep' ), true ) && filemtime( state_file( 'job' ) ) < time() - DAY_IN_SECONDS ) {
 		try {
 			fail( $job, __( 'It has not gone on for a day.', 'openplug-backup' ), INF, true );
 		} catch ( \Exception $error ) {

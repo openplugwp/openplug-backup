@@ -120,6 +120,12 @@ function put_version( $kind, $item, $from, $fill, $skip ) {
 
 	// Visitors must not meet half a plugin: they find our file, that also puts it right if the server stops us.
 	$guard = write_rescue();
+	if ( ! $guard && ! isset( $GLOBALS['openplug_rescue_only'] ) && ! is_down( $before ) ) {
+		// Nobody would put the version of before back, if the server stopped us. A site that does not open has less to lose.
+		@unlink( one_note() );
+		delete_tree( $room );
+		return new \WP_Error( 'rescue', no_rescue() . ' ' . __( 'Nothing was changed.', 'openplug-backup' ) );
+	}
 	$pause = ABSPATH . '.maintenance';
 	$pause = $guard || present( $pause ) ? '' : $pause;
 	$pause && @file_put_contents( $pause, '<?php $upgrading = ' . ( time() - 9 * MINUTE_IN_SECONDS ) . ';' ); // WordPress ignores it after one minute.
@@ -361,7 +367,8 @@ function take_out( $zip, array $names, $to, $live ) {
 }
 
 /**
- * Moves some files from a folder to another one.
+ * Moves some files from a folder to another one. One that is in neither has gone by itself, as those that a plugin
+ * writes only while it works: there is nothing to keep.
  *
  * @param string[] $list See only_here().
  * @param string   $from Folder.
@@ -370,12 +377,16 @@ function take_out( $zip, array $names, $to, $live ) {
  */
 function move_some( array $list, $from, $to ) {
 	$whole = true;
+	clearstatcache();
 	foreach ( $list as $path ) {
 		if ( ! present( "$from/$path" ) || present( "$to/$path" ) ) {
-			$whole = $whole && present( "$to/$path" ); // It went with its folder.
+			continue; // Gone, or it went with its folder.
+		}
+		if ( ( wp_mkdir_p( dirname( "$to/$path" ) ) && @rename( "$from/$path", "$to/$path" ) ) || carry( "$from/$path", "$to/$path" ) ) {
 			continue;
 		}
-		$whole = ( wp_mkdir_p( dirname( "$to/$path" ) ) && @rename( "$from/$path", "$to/$path" ) ) || carry( "$from/$path", "$to/$path" ) ? $whole : false;
+		clearstatcache();
+		$whole = $whole && ! present( "$from/$path" ); // Gone right now.
 	}
 	return $whole;
 }
@@ -420,6 +431,32 @@ function is_cut( $reply ) {
 }
 
 /**
+ * Whether the site does not open already. Not what its first page says: one that is "coming soon" gives an error on
+ * purpose. The other two doors do not.
+ *
+ * @param int[] $answers See site_answers().
+ * @return bool
+ */
+function is_down( array $answers ) {
+	foreach ( array_slice( $answers, 1 ) as $status ) {
+		if ( $status >= 500 && 503 !== $status ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Whether an answer is an error, or no answer.
+ *
+ * @param int $status See site_answers().
+ * @return bool
+ */
+function is_bad( $status ) {
+	return $status >= 500 || $status < 2;
+}
+
+/**
  * Whether the site gives an error that it did not give before, or does not answer any more.
  *
  * @param int[] $before See site_answers().
@@ -436,7 +473,7 @@ function is_worse( array $before ) {
 		sleep( 3 );
 		$worse = false;
 		foreach ( site_answers() as $i => $status ) {
-			$worse = $worse || ( ( $status >= 500 || $status < 2 ) && isset( $before[ $i ] ) && $before[ $i ] > 1 && $before[ $i ] < 500 );
+			$worse = $worse || ( is_bad( $status ) && isset( $before[ $i ] ) && $before[ $i ] > 1 && $before[ $i ] < 500 );
 		}
 		if ( ! $worse ) {
 			return false;

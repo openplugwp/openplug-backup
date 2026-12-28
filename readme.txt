@@ -4,7 +4,7 @@ Tags: backup, restore, migration, s3, webdav
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,7 +47,7 @@ In a folder with a random name inside wp-content, or in any folder of the server
 * The version of before of plugins made of one file alone.
 * Links to files in other places (symbolic links). The backup says which it met.
 * Log files (`*.log`) and `.git` folders. This is in the settings, and you can change it.
-* Database views, triggers and sequences, which WordPress does not use. Restoring the database removes the triggers of its tables. Tables of another WordPress in the same database are not copied either: the backup lists them.
+* Database views, triggers and sequences, which WordPress does not use. Restoring the database removes the triggers of its tables. Tables of another WordPress in the same database are not copied either: the backup lists them. One case it can't tell from a network of yours: a WordPress that shares the users of this one and whose prefix ends with a number, as `wp_2_`.
 * The folders `cache` and `upgrade` in wp-content. After a restore, ready-made pages in `cache` are deleted, or visitors would go on seeing those of before.
 * Single sites of a network. A network is copied and restored whole, from its main site.
 
@@ -110,6 +110,16 @@ If you chose a folder of your own, both use it, and both lists show all the back
 They start with the first visit after the time you choose, as every scheduled task in WordPress.
 
 == Changelog ==
+
+= 1.0.1 =
+* A second independent review of the restore, with its faults corrected. Update before you restore a shop.
+* While a restore keeps the site closed, the queue of WooCommerce waits too.
+* A dashboard that stops halfway after a restore is noticed, and the site goes back by itself.
+* Published pages that are not there any more after a restore are shown, and you choose whether to keep it.
+* Going back from an update keeps a copy of the version it takes away, with the files you added to it.
+* One plugin alone is brought back only where the site can be repaired if the server stops halfway.
+* Another WordPress in the same database is recognised also when it shares its users with this one.
+* While a restore waits for your answer, new orders are written with all their lines also in tables newer than the backup.
 
 = 1.0.0 =
 * First public version.

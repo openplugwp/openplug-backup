@@ -193,6 +193,7 @@ function copy_version( $kind, $item ) {
  * Gives a copy its place in the list, instead of the one of before of the same plugin or theme.
  *
  * @param array $entry See copy_version(). With "one", it can be gone back to also when the version has the same number.
+ * @return bool Whether it is there.
  */
 function list_version( array $entry ) {
 	$id   = update_id( $entry['kind'], $entry['item'] );
@@ -202,10 +203,11 @@ function list_version( array $entry ) {
 		write_json( state_file( 'updates' ), array( $id => $entry ) + $list );
 	} catch ( \Exception $error ) {
 		wp_delete_file( folder() . '/' . $entry['zip'] );
-		return;
+		return false;
 	}
 	$was && $was !== $entry['zip'] && wp_delete_file( folder() . '/' . basename( $was ) );
 	tidy_updates();
+	return true;
 }
 
 /**
@@ -289,7 +291,13 @@ function undo_update( $id ) {
 		return new \WP_Error( 'gone', __( 'The version of before is not kept any more.', 'openplug-backup' ) );
 	}
 	$entry = $list[ $id ];
-	$done  = put_version(
+	$about = about_item( $entry['kind'], $entry['item'] );
+	$copy  = $about ? copy_version( $entry['kind'], $entry['item'] ) : null; // Somebody may have changed it, or added files.
+	// From the rescue file the site does not open: there the way back is worth more than the copy.
+	if ( $about && ! $copy && ! is_link( $about['path'] ) && ! isset( $GLOBALS['openplug_rescue_only'] ) ) {
+		return new \WP_Error( 'copy', __( 'The version of now could not be copied first, so nothing was changed. The disk may be full.', 'openplug-backup' ) );
+	}
+	$done = put_version(
 		$entry['kind'],
 		$entry['item'],
 		$entry['from'],
@@ -311,13 +319,13 @@ function undo_update( $id ) {
 		__NAMESPACE__ . '\\is_of_developers'
 	);
 	if ( is_wp_error( $done ) ) {
+		$copy && wp_delete_file( folder() . '/' . $copy['zip'] );
 		return $done;
 	}
-	if ( ! empty( $entry['one'] ) ) {
-		list_version( array( 'one' => false ) + $entry );
-	}
+	$kept = $copy && list_version( array( 'one' => true ) + $copy );
 	/* translators: 1: name of a plugin or theme, 2: version. */
-	$text = sprintf( __( '%1$s is back at version %2$s. Open your site and see whether it works now.', 'openplug-backup' ), $entry['name'], $entry['from'] );
+	$text  = sprintf( __( '%1$s is back at version %2$s. Open your site and see whether it works now.', 'openplug-backup' ), $entry['name'], $entry['from'] );
+	$text .= ' ' . ( $kept ? __( 'The version that was there is kept for 30 days, or until its next update: you can go back to it from this page.', 'openplug-backup' ) : __( 'The version that was there could not be kept: the disk may be full.', 'openplug-backup' ) );
 	return hold_updates( $entry['kind'], $entry['item'] ) ? $text . ' ' . __( 'Its automatic updates are off now: turn them on again when a version without the problem is out.', 'openplug-backup' ) : $text;
 }
 

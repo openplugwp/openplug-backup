@@ -68,6 +68,7 @@ namespace OpenPlug\Backup {
 	function check_files() {} // It needs the ZIP files: see safety.mjs.
 	function forget_old_code() {}
 	function forget_exchange() {}
+	function tie_stay() {} // Of the database: see again.mjs.
 	function key() { return 'k'; }
 	function folder() { return WP_CONTENT_DIR . '/backups'; }
 	// Two folders are on a disk that does not move folders, and to another one files go as copies.

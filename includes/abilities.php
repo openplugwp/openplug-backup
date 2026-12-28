@@ -223,7 +223,7 @@ function actions() {
 			'required'    => array( 'id' ),
 			'warning'     => static function ( $input ) {
 				$all = recent_updates();
-				return isset( $all[ $input['id'] ] ) ? sprintf( '%1$s goes from version %2$s back to version %3$s, which may have problems of security that the new one solved. Its automatic updates stop until somebody turns them on.', $all[ $input['id'] ]['name'], $all[ $input['id'] ]['to'], $all[ $input['id'] ]['from'] ) : new \WP_Error( 'openplug_not_found', __( 'The version of before is not kept any more.', 'openplug-backup' ), array( 'status' => 404 ) );
+				return isset( $all[ $input['id'] ] ) ? sprintf( '%1$s goes from version %2$s back to version %3$s, which may have problems of security that the new one solved. Files added to its folder by hand may go away with the version of now, which is kept for 30 days or until its next update. Its automatic updates stop until somebody turns them on.', $all[ $input['id'] ]['name'], $all[ $input['id'] ]['to'], $all[ $input['id'] ]['from'] ) : new \WP_Error( 'openplug_not_found', __( 'The version of before is not kept any more.', 'openplug-backup' ), array( 'status' => 404 ) );
 			},
 			'returns'     => 'done, message.',
 			'run'         => static function ( $input ) {

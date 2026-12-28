@@ -1,5 +1,5 @@
 #!/bin/zsh
-# All the tests of OPBackup, in nine parts that run side by side, each on its own copy of the site.
+# All the tests of OPBackup, in twelve parts that run side by side, each on its own copy of the site.
 #   zsh plugins/openplug-backup/tests/parts.sh [folder for the logs]
 here="${0:A:h}"
 logs="${1:-$(mktemp -d)}"
@@ -18,4 +18,7 @@ run attacks-2 accidents 'B1' part.mjs &
 run attacks-3 accidents 'C' part.mjs &
 run around-1 around 'R1,R2,R3' part.mjs &
 run around-2 around 'R4,R5,R6,R8' part.mjs &
+run again-1 again 'F1,F2,F6' part.mjs &
+run again-2 again 'F3,F4,F5' part.mjs &
+run again-3 again 'F7,F8' part.mjs &
 wait

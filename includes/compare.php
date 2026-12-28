@@ -173,7 +173,7 @@ function render_one( array $backup ) {
 		}
 		echo '<option value="' . esc_attr( $key ) . '">' . esc_html( $about['name'] . ' (' . $note . ')' ) . '</option>';
 	}
-	echo '</select> <button type="submit" class="button" data-openplug-confirm="' . esc_attr__( 'Bring this one back to how it was that day? The version of now is kept, so you can go back to it. If a newer version changed its data, the old one may not understand them.', 'openplug-backup' ) . '" data-openplug-yes="' . esc_attr__( 'Bring it back', 'openplug-backup' ) . '">' . esc_html__( 'Bring it back', 'openplug-backup' ) . '</button></p></div></form>';
+	echo '</select> <button type="submit" class="button" data-openplug-confirm="' . esc_attr__( 'Bring this one back to how it was that day? Files added to its folder by hand may go away with the version of now, which is kept for 30 days or until its next update: you can go back to it. If a newer version changed its data, the old one may not understand them.', 'openplug-backup' ) . '" data-openplug-yes="' . esc_attr__( 'Bring it back', 'openplug-backup' ) . '">' . esc_html__( 'Bring it back', 'openplug-backup' ) . '</button></p></div></form>';
 	settings()->close_panel();
 }
 
@@ -215,14 +215,14 @@ function restore_one( $id, $one ) {
 	if ( $copy && is_wp_error( $done ) ) {
 		wp_delete_file( folder() . '/' . $copy['zip'] );
 	} elseif ( $copy ) {
-		list_version( array( 'one' => true ) + $copy );
+		$copy = list_version( array( 'one' => true ) + $copy );
 	}
 	if ( is_wp_error( $done ) ) {
 		return $done;
 	}
 	/* translators: 1: name of a plugin or theme, 2: version. */
 	$text = sprintf( __( '%1$s is back at version %2$s. Open your site and see whether it works now.', 'openplug-backup' ), $list[ $one ]['name'], $list[ $one ]['from'] );
-	$text .= $copy ? ' ' . __( 'The version that was there is kept for 30 days: you can go back to it from this page.', 'openplug-backup' ) : '';
+	$text .= $copy ? ' ' . __( 'The version that was there is kept for 30 days, or until its next update: you can go back to it from this page.', 'openplug-backup' ) : '';
 	return hold_updates( $kind, $item ) ? $text . ' ' . __( 'Its automatic updates are off now: turn them on again when a version without the problem is out.', 'openplug-backup' ) : $text;
 }
 

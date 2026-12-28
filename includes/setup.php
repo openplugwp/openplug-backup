@@ -282,7 +282,7 @@ function cloud_fields() {
 			'local'       => true,
 			'type'        => 'text',
 			'label'       => __( 'Address of the service', 'openplug-backup' ),
-			'placeholder' => 'https://s3.eu-west-1.amazonaws.com',
+			'placeholder' => 'https://s3.eu-west-1.amazonaws.com', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- An example written in a field.
 			'help'        => __( 'Your service calls it "endpoint".', 'openplug-backup' ),
 			'sanitize'    => __NAMESPACE__ . '\\clean_address',
 			'when'        => $s3,

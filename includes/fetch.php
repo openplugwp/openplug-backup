@@ -244,11 +244,13 @@ function fetch_step( $job, $end ) {
 		$text = 0 === $size ? '' : fetch_piece( $from, $part, $size, $at['piece'] );
 		$text = '' === $key || 0 === $size ? $text : open_piece( $text, $key, $backup['sums'][ $part ][0] . '|' . $at['piece'] );
 		$file = folder() . "/{$backup['id']}/$part";
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- One piece of a file of many gigabytes, written in its place.
 		$out  = fopen( $file, 'cb' );
 		$done = $out && ftruncate( $out, $at['piece'] * PIECE ) && 0 === fseek( $out, $at['piece'] * PIECE ) && strlen( $text ) === fwrite( $out, $text );
 		if ( ! $out || ! fclose( $out ) || ! $done ) {
 			throw new \Exception( esc_html__( 'The file could not be written. The disk may be full.', 'openplug-backup' ) );
 		}
+		// phpcs:enable WordPress.WP.AlternativeFunctions
 		$at['bytes'] += strlen( $text );
 		++$at['piece'];
 		if ( $at['piece'] >= pieces_of( $size ) ) {

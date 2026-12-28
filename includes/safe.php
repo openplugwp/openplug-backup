@@ -21,9 +21,16 @@ add_action( 'admin_init', __NAMESPACE__ . '\\tell_late' );
 add_action( 'rest_api_init', __NAMESPACE__ . '\\tell_late' );
 add_filter( 'pre_get_ready_cron_jobs', __NAMESPACE__ . '\\only_our_tasks', PHP_INT_MAX );
 add_filter( 'automatic_updater_disabled', __NAMESPACE__ . '\\no_updates_now' );
+// The queue of WooCommerce and of others, that does not go through WP-Cron alone.
+add_filter( 'action_scheduler_allow_async_request_runner', __NAMESPACE__ . '\\no_queue_now', PHP_INT_MAX );
+add_filter( 'action_scheduler_queue_runner_concurrent_batches', __NAMESPACE__ . '\\no_batch_now', PHP_INT_MAX );
+add_filter( 'action_scheduler_maximum_execution_time_likely_to_be_exceeded', __NAMESPACE__ . '\\end_batch_now', PHP_INT_MAX );
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
-	\WP_CLI::add_hook( 'before_invoke:cron event run', __NAMESPACE__ . '\\only_ours_in_cli' );
+	add_action( 'action_scheduler_before_execute', __NAMESPACE__ . '\\leave_queue', PHP_INT_MIN );
+	foreach ( array( 'cron event run', 'action-scheduler run', 'action-scheduler action run' ) as $command ) {
+		\WP_CLI::add_hook( "before_invoke:$command", __NAMESPACE__ . '\\only_ours_in_cli' );
+	}
 }
 
 // Phases of a restore in which what visitors write would be lost.
@@ -171,7 +178,9 @@ function close_to_visitors() {
 	$key  = isset( $_SERVER['HTTP_X_OPENPLUG_LOOK'] ) && is_string( $_SERVER['HTTP_X_OPENPLUG_LOOK'] ) ? $_SERVER['HTTP_X_OPENPLUG_LOOK'] : '';
 	// phpcs:enable
 	$ai   = (bool) preg_match( '~/(openplug/v1/actions|wp-abilities/v1)(/|\?|&|$)~', $path ); // An AI that follows the restore. WordPress asks who it is only later.
-	$ours = $stays && ( $ai || current_user_can( capability() ) || ( wp_doing_ajax() && in_array( $asks, array( 'openplug_backup_step', 'openplug_backup_check' ), true ) ) || hash_equals( look_key( $job ), $key ) );
+	// With the page of an administrator open, other plugins send themselves work with the same cookies: it would be lost.
+	$who  = ( ! wp_doing_ajax() || 0 === strpos( $asks, 'openplug' ) ) && current_user_can( capability() );
+	$ours = $stays && ( $ai || $who || ( wp_doing_ajax() && in_array( $asks, array( 'openplug_backup_step', 'openplug_backup_check' ), true ) ) || hash_equals( look_key( $job ), $key ) );
 	if ( $stays && ! $ours && (int) filemtime( state_file( 'job' ) ) < time() - 20 ) {
 		step(); // Nobody is working on it: who waits makes it go on.
 	}
@@ -188,6 +197,63 @@ function close_to_visitors() {
 }
 
 /**
+ * Whether the site is closed right now, asked from any site of a network.
+ *
+ * @return bool
+ */
+function waits_now() {
+	if ( ! is_file( closed_mark() ) ) {
+		return false;
+	}
+	$away = is_multisite() && ! is_main_site();
+	$away && switch_to_blog( get_main_site_id() );
+	$waits = is_closed( job() );
+	$away && restore_current_blog();
+	return $waits;
+}
+
+/**
+ * Keeps the queue of WooCommerce from starting itself while the site is closed: a payment would be taken, and the
+ * database that knows of it would go away.
+ *
+ * @param bool $may Whether it may start.
+ * @return bool
+ */
+function no_queue_now( $may ) {
+	return $may && ! waits_now();
+}
+
+/**
+ * The same, for who starts it in another way: no room for one more.
+ *
+ * @param int $many How many can work together.
+ * @return int
+ */
+function no_batch_now( $many ) {
+	return waits_now() ? 0 : $many;
+}
+
+/**
+ * One that was already at work when the site closed stops after the action it is doing.
+ *
+ * @param bool $ends Whether it has to stop.
+ * @return bool
+ */
+function end_batch_now( $ends ) {
+	return $ends || waits_now();
+}
+
+/**
+ * The same on the command line, where nothing is asked between two actions: this one has not begun, and stays to be done.
+ */
+function leave_queue() {
+	if ( waits_now() ) {
+		\WP_CLI::log( 'A backup is being restored: the other tasks wait until it finishes.' );
+		exit( 0 ); // Not halt(): who runs the action could take it for a failure of the action.
+	}
+}
+
+/**
  * While the site is closed, the scheduled tasks of the others wait: what they write would be lost with the database
  * that goes away, and they would not run again. Ours goes on with the restore.
  *
@@ -195,14 +261,7 @@ function close_to_visitors() {
  * @return array[]|null
  */
 function only_our_tasks( $ready ) {
-	if ( ! is_file( closed_mark() ) ) {
-		return $ready;
-	}
-	$away = is_multisite() && ! is_main_site();
-	$away && switch_to_blog( get_main_site_id() );
-	$waits = is_closed( job() );
-	$away && restore_current_blog();
-	if ( ! $waits ) {
+	if ( ! waits_now() ) {
 		return $ready;
 	}
 	$mine = array();
@@ -218,8 +277,8 @@ function only_our_tasks( $ready ) {
  * The same, where the server starts the tasks from the command line.
  */
 function only_ours_in_cli() {
-	if ( is_file( closed_mark() ) && is_main_site() && is_closed( job() ) ) {
-		cron_step();
+	if ( waits_now() ) {
+		is_main_site() && cron_step();
 		\WP_CLI::log( 'A backup is being restored: the other tasks wait until it finishes.' );
 		\WP_CLI::halt( 0 );
 	}
@@ -280,7 +339,9 @@ function pages_to_see() {
 			$found[ $id ] = 'page';
 		}
 	}
-	foreach ( array( 'page', 'post', 'product' ) as $type ) {
+	// Without its shop, a product has no page.
+	$shop = preg_grep( '~^woocommerce/~', array_merge( (array) get_option( 'active_plugins' ), array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) ) );
+	foreach ( $shop ? array( 'page', 'post', 'product' ) : array( 'page', 'post' ) as $type ) {
 		foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type = %s AND post_status = 'publish' AND post_password = '' ORDER BY post_modified_gmt DESC LIMIT 2", $type ) ) as $id ) {
 			$found[ (int) $id ] = $type;
 		}
@@ -329,6 +390,7 @@ function around_step( $job ) {
 	}
 	$broken = broken_pages( $job );
 	if ( $broken ) {
+		tie_stay( $job );
 		$job['phase']  = 'wait';
 		$job['asks']   = true;
 		$job['opened'] = time();
@@ -342,17 +404,19 @@ function around_step( $job ) {
 }
 
 /**
- * Pages of the restored site that gave an error.
+ * Pages of the restored site that gave an error, or are not there: they are published, so they should be. Not those
+ * that answer as the whole site did before, as where a password is asked for everything.
  *
  * @param array $job Job.
  * @return string[] Addresses.
  */
 function broken_pages( array $job ) {
+	$before = isset( $job['asked']['page'] ) ? $job['asked']['page'] : 0;
 	return array_keys(
 		array_filter(
 			isset( $job['around'] ) ? $job['around'] : array(),
-			function ( $status ) {
-				return null !== $status && ( $status < 2 || ( $status >= 500 && 503 !== $status ) );
+			function ( $status ) use ( $before ) {
+				return null !== $status && ( $status < 2 || ( $status >= 500 && 503 !== $status ) || ( in_array( $status, array( 401, 403, 404, 410 ), true ) && $status !== $before ) );
 			}
 		)
 	);
